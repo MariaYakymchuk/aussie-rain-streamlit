@@ -1,8 +1,8 @@
 # 🌦️ Aussie Rain Prediction with Streamlit
 
-A Streamlit app that predicts whether it will rain tomorrow in Australia (`RainTomorrow`) from today's weather. It uses a **Random Forest** model trained on `weatherAUS.csv`, based on the lecture "Decision Trees and Random Forests".
+A Streamlit app that predicts whether it will rain tomorrow in Australia (`RainTomorrow`) from today's weather. It uses a **Random Forest** model trained on `weatherAUS.csv`.
 
-Try the app here: **<Streamlit Cloud link>**
+Try the app here: **<https://aussie-rain-app.streamlit.app>**
 
 If the app says "This app has gone to sleep due to inactivity", press "Yes, get this app back up!" and wait about 30 seconds.
 
