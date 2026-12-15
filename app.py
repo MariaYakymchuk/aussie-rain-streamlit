@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 
+import altair as alt
 import joblib
 import numpy as np
 import pandas as pd
@@ -31,7 +32,7 @@ encoded_cols = aussie_rain["encoded_cols"]
 
 
 # ---------------------------------------------------------------------------
-# Preprocessing and prediction (same steps as in the lecture)
+# Preprocessing and prediction
 # ---------------------------------------------------------------------------
 def preprocess(input_df: pd.DataFrame) -> pd.DataFrame:
     """Impute -> scale -> one-hot encode."""
@@ -170,7 +171,7 @@ with st.sidebar:
         options=numeric_cols,
         format_func=lambda c: FEATURE_INFO[c][0],
         help="These values go to the model as empty (NaN). The SimpleImputer fills them "
-             "with the average from the training data, like in the lecture.",
+             "with the average from the training data.",
     )
     st.caption(
         "For wind direction and \"Did it rain today?\" you can choose \"Unknown\". "
@@ -279,14 +280,14 @@ with right:
         location = input_df.loc[0, "Location"]
         if pred == "Yes":
             st.markdown(
-                f"""<div class="result-card rain"><h2>🌧️ Rain is expected tomorrow</h2>
+                f"""<div class="result-card rain"><h2>🌧️ Rain is expected</h2>
                 <p>📅 {date_text} · 📍 {location}</p>
                 <p>RainTomorrow = <b>Yes</b> · chance of rain <b>{proba_yes:.1%}</b></p></div>""",
                 unsafe_allow_html=True,
             )
         else:
             st.markdown(
-                f"""<div class="result-card dry"><h2>☀️ No rain tomorrow</h2>
+                f"""<div class="result-card dry"><h2>☀️ No rain expected</h2>
                 <p>📅 {date_text} · 📍 {location}</p>
                 <p>RainTomorrow = <b>No</b> · chance of no rain <b>{1 - proba_yes:.1%}</b></p></div>""",
                 unsafe_allow_html=True,
@@ -297,7 +298,7 @@ with right:
         m2.metric("Chance of no rain", f"{1 - proba_yes:.1%}")
         st.progress(float(proba_yes), text="Chance of rain")
         st.caption(
-            "The chance is the share of Random Forest trees that voted \"Yes\". "
+            "The chance is the average of the rain probabilities from all 200 trees. "
             "The model says \"Yes\" when the chance is above 50%."
         )
 
@@ -321,7 +322,17 @@ with st.expander("Which features matter most to the model", expanded=True):
         pd.Series(model.feature_importances_, index=model.feature_names_in_)
         .sort_values(ascending=False)
         .head(12)
-        .sort_values()
+        .rename_axis("feature")
+        .reset_index(name="importance")
     )
-    st.bar_chart(importances, horizontal=True, color="#2a5298")
+    chart = (
+        alt.Chart(importances)
+        .mark_bar(color="#2a5298")
+        .encode(
+            x=alt.X("importance:Q", title="Importance"),
+            y=alt.Y("feature:N", sort="-x", title=None),
+            tooltip=["feature", alt.Tooltip("importance:Q", format=".3f")],
+        )
+    )
+    st.altair_chart(chart, width="stretch")
     st.caption("Random Forest feature importance (Gini), top 12 features.")
