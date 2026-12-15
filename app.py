@@ -5,15 +5,15 @@ import streamlit as st
 
 MODEL_PATH = "models/aussie_rain_tree.joblib"
 
-st.set_page_config(page_title="Чи буде завтра дощ? 🌦️", page_icon="🌦️", layout="wide")
+st.set_page_config(page_title="Will it rain tomorrow? 🌦️", page_icon="🌦️", layout="wide")
 
 
 # ---------------------------------------------------------------------------
-# Завантаження моделі та всіх компонент для інференсу
+# Load the model and everything needed to use it
 # ---------------------------------------------------------------------------
 @st.cache_resource
 def load_artifacts(path: str) -> dict:
-    """Завантажує словник з моделлю, імпʼютером, скейлером, енкодером і списками колонок."""
+    """Load a dict with the model, imputer, scaler, encoder and column lists."""
     return joblib.load(path)
 
 
@@ -29,17 +29,17 @@ encoded_cols = aussie_rain["encoded_cols"]
 
 
 # ---------------------------------------------------------------------------
-# Препроцесинг і прогноз (той самий порядок кроків, що й на лекції)
+# Preprocessing and prediction (same steps as in the lecture)
 # ---------------------------------------------------------------------------
 def preprocess(input_df: pd.DataFrame) -> pd.DataFrame:
-    """Імпутація -> масштабування -> one-hot кодування."""
+    """Impute -> scale -> one-hot encode."""
     df = input_df.copy()
-    # 1. Імпутація пропущених числових значень (середні з тренувального набору)
+    # 1. Fill missing numbers with the mean from the training data
     df[numeric_cols] = imputer.transform(df[numeric_cols])
-    # 2. Масштабування числових ознак у діапазон [0, 1] (MinMaxScaler)
+    # 2. Scale numbers to the range [0, 1] (MinMaxScaler)
     df[numeric_cols] = scaler.transform(df[numeric_cols])
-    # 3. One-hot кодування категоріальних ознак (пропуск -> окрема категорія nan).
-    #    Приводимо до object, щоб колонка лише з NaN не стала float-колонкою.
+    # 3. One-hot encode categories (a missing value is its own category, nan).
+    #    Cast to object so a column with only NaN does not become a float column.
     df[categorical_cols] = df[categorical_cols].astype(object)
     df[encoded_cols] = encoder.transform(df[categorical_cols])
     return df[numeric_cols + encoded_cols]
@@ -54,29 +54,29 @@ def predict(input_df: pd.DataFrame):
 
 
 # ---------------------------------------------------------------------------
-# Довідкові значення для інтерфейсу
+# Labels and default values for the interface
 # ---------------------------------------------------------------------------
 FEATURE_INFO = {
-    # колонка: (підпис, одиниці, крок)
-    "MinTemp": ("Мінімальна температура", "°C", 0.1),
-    "MaxTemp": ("Максимальна температура", "°C", 0.1),
-    "Temp9am": ("Температура о 9:00", "°C", 0.1),
-    "Temp3pm": ("Температура о 15:00", "°C", 0.1),
-    "Rainfall": ("Кількість опадів за сьогодні", "мм", 0.1),
-    "Evaporation": ("Випаровування", "мм", 0.1),
-    "Sunshine": ("Сонячне сяйво", "год", 0.1),
-    "Cloud9am": ("Хмарність о 9:00", "окти, 0–9", 1.0),
-    "Cloud3pm": ("Хмарність о 15:00", "окти, 0–9", 1.0),
-    "WindGustSpeed": ("Швидкість найсильнішого пориву", "км/год", 1.0),
-    "WindSpeed9am": ("Швидкість вітру о 9:00", "км/год", 1.0),
-    "WindSpeed3pm": ("Швидкість вітру о 15:00", "км/год", 1.0),
-    "Humidity9am": ("Вологість о 9:00", "%", 1.0),
-    "Humidity3pm": ("Вологість о 15:00", "%", 1.0),
-    "Pressure9am": ("Тиск о 9:00", "гПа", 0.1),
-    "Pressure3pm": ("Тиск о 15:00", "гПа", 0.1),
+    # column: (label, unit, step)
+    "MinTemp": ("Lowest temperature", "°C", 0.1),
+    "MaxTemp": ("Highest temperature", "°C", 0.1),
+    "Temp9am": ("Temperature at 9 am", "°C", 0.1),
+    "Temp3pm": ("Temperature at 3 pm", "°C", 0.1),
+    "Rainfall": ("Rain today", "mm", 0.1),
+    "Evaporation": ("Evaporation", "mm", 0.1),
+    "Sunshine": ("Hours of sunshine", "hours", 0.1),
+    "Cloud9am": ("Cloud cover at 9 am", "0–9", 1.0),
+    "Cloud3pm": ("Cloud cover at 3 pm", "0–9", 1.0),
+    "WindGustSpeed": ("Strongest wind gust", "km/h", 1.0),
+    "WindSpeed9am": ("Wind speed at 9 am", "km/h", 1.0),
+    "WindSpeed3pm": ("Wind speed at 3 pm", "km/h", 1.0),
+    "Humidity9am": ("Humidity at 9 am", "%", 1.0),
+    "Humidity3pm": ("Humidity at 3 pm", "%", 1.0),
+    "Pressure9am": ("Air pressure at 9 am", "hPa", 0.1),
+    "Pressure3pm": ("Air pressure at 3 pm", "hPa", 0.1),
 }
 
-# Межі введення беремо з даних, на яких навчався скейлер
+# Input limits come from the data the scaler was trained on
 LIMITS = {
     col: (float(lo), float(hi))
     for col, lo, hi in zip(scaler.feature_names_in_, scaler.data_min_, scaler.data_max_)
@@ -85,15 +85,15 @@ MEANS = {col: float(v) for col, v in zip(imputer.feature_names_in_, imputer.stat
 
 COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
            "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
-UNKNOWN = "Невідомо"
+UNKNOWN = "Unknown"
 LOCATIONS = [c for c in encoder.categories_[0] if isinstance(c, str)]
 
 PRESETS = {
-    "Типовий день (середні значення)": {
+    "Normal day (average values)": {
         **{col: round(MEANS[col], 1) for col in numeric_cols},
         "WindGustDir": "W", "WindDir9am": "N", "WindDir3pm": "SE", "RainToday": "No",
     },
-    "Сухий сонячний день": {
+    "Dry sunny day": {
         "MinTemp": 15.0, "MaxTemp": 31.0, "Temp9am": 21.0, "Temp3pm": 30.0,
         "Rainfall": 0.0, "Evaporation": 8.0, "Sunshine": 11.5,
         "Cloud9am": 1.0, "Cloud3pm": 1.0,
@@ -102,7 +102,7 @@ PRESETS = {
         "Pressure9am": 1019.0, "Pressure3pm": 1015.5,
         "WindGustDir": "NE", "WindDir9am": "NE", "WindDir3pm": "E", "RainToday": "No",
     },
-    "Похмурий вологий день": {
+    "Cloudy wet day": {
         "MinTemp": 12.0, "MaxTemp": 16.5, "Temp9am": 13.5, "Temp3pm": 15.0,
         "Rainfall": 12.0, "Evaporation": 1.5, "Sunshine": 0.5,
         "Cloud9am": 8.0, "Cloud3pm": 8.0,
@@ -119,7 +119,7 @@ def apply_preset():
         st.session_state[key] = value
 
 
-# Стартові значення віджетів
+# Starting values for the inputs
 if "initialized" not in st.session_state:
     st.session_state["preset"] = list(PRESETS)[0]
     apply_preset()
@@ -128,7 +128,7 @@ if "initialized" not in st.session_state:
 
 
 # ---------------------------------------------------------------------------
-# Інтерфейс
+# Interface
 # ---------------------------------------------------------------------------
 st.markdown(
     """
@@ -144,35 +144,35 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-st.title("🌦️ Чи піде завтра дощ в Австралії?")
+st.title("🌦️ Will it rain tomorrow in Australia?")
 st.markdown(
-    "Застосунок прогнозує, чи буде завтра дощ (**RainTomorrow**), за сьогоднішніми "
-    "спостереженнями метеостанції. Модель **Random Forest** (200 дерев) навчена на "
-    "датасеті `weatherAUS.csv`: близько 10 років щоденних спостережень з 49 австралійських станцій."
+    "Enter today's weather at a weather station, and the app tells you if it will rain "
+    "tomorrow (**RainTomorrow**). It uses a **Random Forest** model (200 trees) trained on "
+    "`weatherAUS.csv`: about 10 years of daily weather from 49 stations in Australia."
 )
 
-# --- Бічна панель: шаблони та пропущені значення ---------------------------
+# --- Sidebar: presets and missing values -----------------------------------
 with st.sidebar:
-    st.header("⚙️ Налаштування")
+    st.header("⚙️ Settings")
     st.selectbox(
-        "Заповнити поля шаблоном",
+        "Fill in example values",
         list(PRESETS),
         key="preset",
         on_change=apply_preset,
-        help="Підставляє готовий набір значень, які далі можна редагувати.",
+        help="Fills all fields with example values. You can change them after.",
     )
     st.divider()
-    st.subheader("🕳️ Відсутні вимірювання")
+    st.subheader("🕳️ Missing data")
     missing = st.multiselect(
-        "Для яких ознак немає даних?",
+        "Which values do you not have?",
         options=numeric_cols,
         format_func=lambda c: FEATURE_INFO[c][0],
-        help="Ці ознаки надійдуть у модель як пропуски (NaN), і SimpleImputer "
-             "замінить їх середнім значенням з тренувального набору, як на лекції.",
+        help="These values go to the model as empty (NaN). The SimpleImputer fills them "
+             "with the average from the training data, like in the lecture.",
     )
     st.caption(
-        "Для напрямку вітру та «Дощ сьогодні» можна обрати варіант «Невідомо»: "
-        "OneHotEncoder має для пропуску окрему категорію."
+        "For wind direction and \"Did it rain today?\" you can choose \"Unknown\". "
+        "The OneHotEncoder has a separate category for missing values."
     )
 
 
@@ -187,7 +187,7 @@ def num_input(col: str):
         step=step,
         key=col,
         disabled=is_missing,
-        help=f"Діапазон у тренувальних даних: {lo:g} … {hi:g}. Середнє: {MEANS[col]:.1f}",
+        help=f"Range in the training data: {lo:g} to {hi:g}. Average: {MEANS[col]:.1f}",
     )
 
 
@@ -198,11 +198,11 @@ def dir_input(col: str, label: str):
 left, right = st.columns([3, 2], gap="large")
 
 with left:
-    st.subheader("📍 Метеостанція")
-    st.selectbox("Локація", LOCATIONS, key="Location")
+    st.subheader("📍 Weather station")
+    st.selectbox("Location", LOCATIONS, key="Location")
 
     tab_temp, tab_wind, tab_hum, tab_sun = st.tabs(
-        ["🌡️ Температура", "💨 Вітер", "💧 Вологість і тиск", "☀️ Сонце, хмари, опади"]
+        ["🌡️ Temperature", "💨 Wind", "💧 Humidity and pressure", "☀️ Sun, clouds, rain"]
     )
     with tab_temp:
         c1, c2 = st.columns(2)
@@ -219,9 +219,9 @@ with left:
             num_input("WindSpeed9am")
             num_input("WindSpeed3pm")
         with c2:
-            dir_input("WindGustDir", "Напрямок найсильнішого пориву")
-            dir_input("WindDir9am", "Напрямок вітру о 9:00")
-            dir_input("WindDir3pm", "Напрямок вітру о 15:00")
+            dir_input("WindGustDir", "Direction of strongest gust")
+            dir_input("WindDir9am", "Wind direction at 9 am")
+            dir_input("WindDir3pm", "Wind direction at 3 pm")
     with tab_hum:
         c1, c2 = st.columns(2)
         with c1:
@@ -240,8 +240,7 @@ with left:
             num_input("Rainfall")
             num_input("Evaporation")
             st.radio(
-                "Чи був дощ сьогодні?", ["No", "Yes", UNKNOWN], key="RainToday",
-                format_func=lambda v: {"No": "Ні", "Yes": "Так"}.get(v, v),
+                "Did it rain today?", ["No", "Yes", UNKNOWN], key="RainToday",
                 horizontal=True,
             )
 
@@ -258,8 +257,8 @@ def collect_input() -> pd.DataFrame:
 
 
 with right:
-    st.subheader("🔮 Прогноз")
-    clicked = st.button("Спрогнозувати погоду на завтра", type="primary", width="stretch")
+    st.subheader("🔮 Forecast")
+    clicked = st.button("Predict tomorrow's weather", type="primary", width="stretch")
 
     if clicked:
         input_df = collect_input()
@@ -270,42 +269,42 @@ with right:
         input_df, pred, proba_yes, X = st.session_state["last_result"]
         if pred == "Yes":
             st.markdown(
-                f"""<div class="result-card rain"><h2>🌧️ Завтра очікується дощ</h2>
-                <p>RainTomorrow = <b>Yes</b> · ймовірність дощу <b>{proba_yes:.1%}</b></p></div>""",
+                f"""<div class="result-card rain"><h2>🌧️ Rain is expected tomorrow</h2>
+                <p>RainTomorrow = <b>Yes</b> · chance of rain <b>{proba_yes:.1%}</b></p></div>""",
                 unsafe_allow_html=True,
             )
         else:
             st.markdown(
-                f"""<div class="result-card dry"><h2>☀️ Завтра без дощу</h2>
-                <p>RainTomorrow = <b>No</b> · ймовірність, що дощу не буде, <b>{1 - proba_yes:.1%}</b></p></div>""",
+                f"""<div class="result-card dry"><h2>☀️ No rain tomorrow</h2>
+                <p>RainTomorrow = <b>No</b> · chance of no rain <b>{1 - proba_yes:.1%}</b></p></div>""",
                 unsafe_allow_html=True,
             )
 
         m1, m2 = st.columns(2)
-        m1.metric("Ймовірність дощу", f"{proba_yes:.1%}")
-        m2.metric("Ймовірність без дощу", f"{1 - proba_yes:.1%}")
-        st.progress(float(proba_yes), text="Шкала ймовірності дощу")
+        m1.metric("Chance of rain", f"{proba_yes:.1%}")
+        m2.metric("Chance of no rain", f"{1 - proba_yes:.1%}")
+        st.progress(float(proba_yes), text="Chance of rain")
         st.caption(
-            "Ймовірність — це частка дерев Random Forest, що проголосували за «Yes». "
-            "Поріг класифікації: 50%."
+            "The chance is the share of Random Forest trees that voted \"Yes\". "
+            "The model says \"Yes\" when the chance is above 50%."
         )
 
-        with st.expander("🔍 Як пройшли дані через препроцесинг"):
-            st.markdown("**1. Сирі дані від користувача** (NaN — пропуски)")
-            st.dataframe(input_df.T.rename(columns={0: "значення"}).astype(str), width="stretch")
+        with st.expander("🔍 How the data was prepared"):
+            st.markdown("**1. Your input** (NaN means missing)")
+            st.dataframe(input_df.T.rename(columns={0: "value"}).astype(str), width="stretch")
             st.markdown(
-                "**2. Після імпутації та MinMax-масштабування** — числові ознаки в діапазоні [0, 1]"
+                "**2. After filling missing values and MinMax scaling**: numbers are now between 0 and 1"
             )
-            st.dataframe(X[numeric_cols].T.rename(columns={0: "значення"}), width="stretch")
-            st.markdown("**3. Після One-Hot кодування** — активні (=1) категорії")
+            st.dataframe(X[numeric_cols].T.rename(columns={0: "value"}), width="stretch")
+            st.markdown("**3. After one-hot encoding**: the categories set to 1")
             active = X[encoded_cols].iloc[0]
             st.write(", ".join(f"`{c}`" for c in active[active == 1].index))
-            st.caption(f"Разом у модель подано {X.shape[1]} ознак.")
+            st.caption(f"In total, the model gets {X.shape[1]} features.")
     else:
-        st.info("Заповніть дані зліва та натисніть кнопку, щоб отримати прогноз.")
+        st.info("Fill in the data on the left and press the button to get a forecast.")
 
 st.divider()
-with st.expander("📊 Які ознаки найважливіші для моделі"):
+with st.expander("📊 Which features matter most to the model"):
     importances = (
         pd.Series(model.feature_importances_, index=model.feature_names_in_)
         .sort_values(ascending=False)
@@ -313,4 +312,4 @@ with st.expander("📊 Які ознаки найважливіші для мо�
         .sort_values()
     )
     st.bar_chart(importances, horizontal=True, color="#2a5298")
-    st.caption("Feature importance Random Forest (зменшення нечистоти Джині), топ-12 ознак.")
+    st.caption("Random Forest feature importance (Gini), top 12 features.")
