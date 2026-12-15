@@ -1,3 +1,5 @@
+from datetime import date, timedelta
+
 import joblib
 import numpy as np
 import pandas as pd
@@ -135,7 +137,7 @@ st.markdown(
     <style>
     .result-card {border-radius: 16px; padding: 28px 32px; color: #fff; margin-bottom: 12px;}
     .result-card h2 {margin: 0 0 6px 0; color: #fff;}
-    .result-card p {margin: 0; font-size: 1.05rem; opacity: .92;}
+    .result-card p {margin: 0 0 4px 0; font-size: 1.05rem; opacity: .92;}
     .rain {background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);}
     .dry  {background: linear-gradient(135deg, #f7971e 0%, #ffd200 100%); color: #3b2a00;}
     .dry h2, .dry p {color: #3b2a00;}
@@ -199,7 +201,12 @@ left, right = st.columns([3, 2], gap="large")
 
 with left:
     st.subheader("📍 Weather station")
-    st.selectbox("Location", LOCATIONS, key="Location")
+    c_loc, c_date = st.columns(2)
+    with c_loc:
+        st.selectbox("Location", LOCATIONS, key="Location")
+    with c_date:
+        st.date_input("Date of the weather data", value=date.today(), key="obs_date",
+                      format="DD.MM.YYYY")
 
     tab_temp, tab_wind, tab_hum, tab_sun = st.tabs(
         ["🌡️ Temperature", "💨 Wind", "💧 Humidity and pressure", "☀️ Sun, clouds, rain"]
@@ -263,19 +270,24 @@ with right:
     if clicked:
         input_df = collect_input()
         pred, proba_yes, X = predict(input_df)
-        st.session_state["last_result"] = (input_df, pred, proba_yes, X)
+        forecast_date = st.session_state["obs_date"] + timedelta(days=1)
+        st.session_state["last_result"] = (input_df, pred, proba_yes, X, forecast_date)
 
     if "last_result" in st.session_state:
-        input_df, pred, proba_yes, X = st.session_state["last_result"]
+        input_df, pred, proba_yes, X, forecast_date = st.session_state["last_result"]
+        date_text = forecast_date.strftime("%A, %d %B %Y")
+        location = input_df.loc[0, "Location"]
         if pred == "Yes":
             st.markdown(
                 f"""<div class="result-card rain"><h2>🌧️ Rain is expected tomorrow</h2>
+                <p>📅 {date_text} · 📍 {location}</p>
                 <p>RainTomorrow = <b>Yes</b> · chance of rain <b>{proba_yes:.1%}</b></p></div>""",
                 unsafe_allow_html=True,
             )
         else:
             st.markdown(
                 f"""<div class="result-card dry"><h2>☀️ No rain tomorrow</h2>
+                <p>📅 {date_text} · 📍 {location}</p>
                 <p>RainTomorrow = <b>No</b> · chance of no rain <b>{1 - proba_yes:.1%}</b></p></div>""",
                 unsafe_allow_html=True,
             )
@@ -304,7 +316,7 @@ with right:
         st.info("Fill in the data on the left and press the button to get a forecast.")
 
 st.divider()
-with st.expander("📊 Which features matter most to the model"):
+with st.expander("Which features matter most to the model", expanded=True):
     importances = (
         pd.Series(model.feature_importances_, index=model.feature_names_in_)
         .sort_values(ascending=False)
