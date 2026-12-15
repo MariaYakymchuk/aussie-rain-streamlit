@@ -259,7 +259,7 @@ def collect_input() -> pd.DataFrame:
 
 with right:
     st.subheader("🔮 Прогноз")
-    clicked = st.button("Спрогнозувати погоду на завтра", type="primary", use_container_width=True)
+    clicked = st.button("Спрогнозувати погоду на завтра", type="primary", width="stretch")
 
     if clicked:
         input_df = collect_input()
@@ -292,11 +292,11 @@ with right:
 
         with st.expander("🔍 Як пройшли дані через препроцесинг"):
             st.markdown("**1. Сирі дані від користувача** (NaN — пропуски)")
-            st.dataframe(input_df.T.rename(columns={0: "значення"}).astype(str), use_container_width=True)
+            st.dataframe(input_df.T.rename(columns={0: "значення"}).astype(str), width="stretch")
             st.markdown(
                 "**2. Після імпутації та MinMax-масштабування** — числові ознаки в діапазоні [0, 1]"
             )
-            st.dataframe(X[numeric_cols].T.rename(columns={0: "значення"}), use_container_width=True)
+            st.dataframe(X[numeric_cols].T.rename(columns={0: "значення"}), width="stretch")
             st.markdown("**3. Після One-Hot кодування** — активні (=1) категорії")
             active = X[encoded_cols].iloc[0]
             st.write(", ".join(f"`{c}`" for c in active[active == 1].index))

@@ -25,12 +25,14 @@ Streamlit-застосунок, що прогнозує, чи піде завт�
 
 ## Локальний запуск
 
-Модель збережено зі **scikit-learn 1.3.2**, тому ця версія зафіксована в `requirements.txt`. Потрібен Python 3.9–3.12.
+Модель пересохранено під **scikit-learn 1.7.2**, і ця версія зафіксована в `requirements.txt` (pickle-файли sklearn залежать від версії). Потрібен Python 3.10–3.14.
+
+> Оригінальний `aussie_rain_tree.joblib` з матеріалів курсу був збережений зі scikit-learn 1.3.2, а ця версія не встановлюється на нових Python (3.13+). Тому модель конвертовано: починаючи з sklearn 1.4 дерева класифікації зберігають у листках частки класів, а не кількості, тож значення листків нормалізовано. Прогнози конвертованої моделі збігаються з оригінальною на 5000 випадкових прикладах (різниця ймовірностей < 1e-15).
 
 ```bash
 git clone https://github.com/<your-username>/aussie-rain-streamlit.git
 cd aussie-rain-streamlit
-python3.12 -m venv venv
+python3 -m venv venv
 source venv/bin/activate   # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 streamlit run app.py
@@ -42,4 +44,4 @@ streamlit run app.py
 
 1. Запуште репозиторій на GitHub (публічний).
 2. На [share.streamlit.io](https://share.streamlit.io) натисніть **Create app**, вкажіть репозиторій, гілку `main` і файл `app.py`.
-3. В **Advanced settings** оберіть **Python 3.12**: scikit-learn 1.3.2 не має збірок для новіших версій Python.
+3. Натисніть **Deploy**.
